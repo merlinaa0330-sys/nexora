@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NEXORA · Partidos y mercados</title>
+  <link rel="stylesheet" href="estilos.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b7a53'/%3E%3Ctext x='16' y='23' font-family='Helvetica' font-size='18' font-weight='bold' fill='white' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<div id="login" class="login-fondo oculto">
+  <form id="login-form" class="login-caja">
+    <div class="login-logo">N</div>
+    <h1>NEXORA</h1>
+    <p class="sutil">Acceso privado. Introduce la contraseña que te han compartido.</p>
+    <label class="campo">
+      <span>Contraseña</span>
+      <input type="password" id="login-clave" autocomplete="current-password" required>
+    </label>
+    <button class="boton boton-primario" type="submit" id="login-boton">Entrar</button>
+    <p id="login-error" class="login-error"></p>
+    <p class="sutil login-pie">Si no tienes contraseña, pídesela al administrador del grupo.</p>
+  </form>
+</div>
+
+<header class="topbar">
+  <a class="marca" href="#" id="btn-inicio">
+    <span class="logo">N</span>
+    <span class="marca-texto">
+      <b>NEXORA</b>
+      <small>sports markets</small>
+    </span>
+  </a>
+
+  <nav class="nav" id="pestanas">
+    <button class="activa" data-vista="partidos">Partidos</button>
+    <button data-vista="mercados">Mercados</button>
+    <button data-vista="partido">Partido</button>
+    <button data-vista="registro">Registro</button>
+    <button data-vista="rendimiento">Precisión</button>
+    <button data-vista="fuentes">Fuentes</button>
+  </nav>
+
+  <div class="topbar-estado">
+    <span id="rol-badge" class="pildora oculto"></span>
+    <span id="estado-fuente" class="pildora">conectando…</span>
+    <button id="btn-actualizar" class="boton-icono" title="Sincronizar datos" aria-label="Sincronizar datos">↻</button>
+    <button id="btn-salir" class="boton-icono oculto" title="Cerrar sesión" aria-label="Cerrar sesión">⏻</button>
+  </div>
+</header>
+
+<div id="barra-carga" class="barra-carga"><span></span></div>
+
+<main>
+
+  <!-- ============================ PARTIDOS ============================ -->
+  <section id="vista-partidos" class="vista activa">
+    <div class="cabecera-seccion">
+      <div>
+        <h1 id="titulo-dia">Partidos</h1>
+        <p class="sutil" id="resumen-dia">cargando calendario…</p>
+      </div>
+      <div class="tira-fechas" id="tira-fechas"></div>
+    </div>
+
+    <div class="filtros" id="filtros-ligas"></div>
+
+    <div id="aviso-config" class="aviso oculto"></div>
+
+    <div id="lista-partidos" class="lista-partidos"></div>
+
+    <p id="estado-datos" class="sutil estado-datos"></p>
+
+    <details class="panel-manual" id="panel-manual">
+      <summary>Analizar cualquier enfrentamiento</summary>
+      <div class="panel-manual-cuerpo">
+        <p class="sutil">Para competiciones sin calendario público o para estudiar un cruce concreto.</p>
+        <div class="fila-campos">
+          <label class="campo">
+            <span>Local</span>
+            <select id="sel-manual-local"></select>
+          </label>
+          <label class="campo">
+            <span>Visitante</span>
+            <select id="sel-manual-visita"></select>
+          </label>
+          <button id="btn-manual" class="boton boton-primario">Analizar</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============================ MERCADOS ============================ -->
+  <section id="vista-mercados" class="vista">
+    <div class="cabecera-seccion">
+      <div>
+        <h1>Mercados</h1>
+        <p class="sutil">El precio (0–100) es la probabilidad que calcula el modelo. No hay dinero real.</p>
+      </div>
+      <div class="tira-fechas" id="tira-fechas-mercados"></div>
+    </div>
+
+    <div class="filtros" id="filtros-mercado"></div>
+    <div class="filtros" id="filtros-ligas-mercado"></div>
+
+    <div id="rejilla-mercados" class="rejilla-mercados"></div>
+  </section>
+
+  <!-- ============================ PARTIDO ============================ -->
+  <section id="vista-partido" class="vista">
+    <div id="partido-vacio" class="vacio">
+      <h2>Ningún partido seleccionado</h2>
+      <p class="sutil">Elige un partido en <b>Partidos</b> o en <b>Mercados</b> para ver su ficha completa.</p>
+    </div>
+    <div id="partido-contenido" class="oculto"></div>
+  </section>
+
+  <!-- ============================ REGISTRO ============================ -->
+  <section id="vista-registro" class="vista">
+    <div class="cabecera-seccion">
+      <div><h1>Registro</h1><p class="sutil">Predicciones guardadas con hash encadenado. No se pueden alterar.</p></div>
+      <button id="btn-verificar" class="boton">Verificar integridad</button>
+    </div>
+
+    <div id="registro-integridad" class="aviso oculto"></div>
+
+    <div class="tarjeta">
+      <div id="tabla-registro" class="tabla-envoltura"></div>
+    </div>
+
+    <div class="tarjeta">
+      <div class="tarjeta-cabecera">
+        <h2>Rendimiento acumulado</h2>
+        <button id="btn-resumen" class="boton boton-mini">Generar informe</button>
+      </div>
+      <div id="resumen-registro" class="rejilla-metricas"></div>
+    </div>
+
+    <div class="tarjeta oculto" id="tarjeta-resumen">
+      <div class="tarjeta-cabecera">
+        <h2>Informe de seguimiento</h2>
+        <span class="sutil">listo para el canal</span>
+      </div>
+      <pre id="resumen-texto" class="informe-texto"></pre>
+      <div class="acciones">
+        <button class="boton" id="btn-copiar-resumen">Copiar</button>
+        <button class="boton" id="btn-publicar-resumen">Publicar en Telegram</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ RENDIMIENTO ============================ -->
+  <section id="vista-rendimiento" class="vista">
+    <div class="cabecera-seccion"><div>
+      <h1>Precisión</h1>
+      <p class="sutil">Validación walk-forward: el modelo predice cada partido sin ver el futuro.</p>
+    </div></div>
+
+    <div class="tarjeta">
+      <div class="fila-campos">
+        <label class="campo"><span>Competición</span><select id="sel-liga-backtest"></select></label>
+        <label class="campo"><span>Temporada</span><select id="sel-temporada-backtest"></select></label>
+        <button id="btn-backtest" class="boton boton-primario">Ejecutar validación</button>
+        <span id="backtest-estado" class="sutil"></span>
+      </div>
+      <div id="backtest-resultado"></div>
+    </div>
+  </section>
+
+  <!-- ============================ FUENTES ============================ -->
+  <section id="vista-fuentes" class="vista">
+    <div class="cabecera-seccion"><div>
+      <h1>Fuentes</h1>
+      <p class="sutil">Datos públicos, verificables y sin claves de API.</p>
+    </div></div>
+
+    <div class="rejilla-dos">
+      <div class="tarjeta">
+        <div class="tarjeta-cabecera"><h2>Fuentes conectadas</h2></div>
+        <div id="lista-fuentes"></div>
+      </div>
+      <div class="tarjeta">
+        <div class="tarjeta-cabecera"><h2>Qué falta</h2></div>
+        <ul class="lista-simple">
+          <li><b>Alineaciones y bajas:</b> no hay fuente gratuita fiable. Requiere Sportmonks o API-Football.</li>
+          <li><b>Estadísticas individuales:</b> no disponibles en las fuentes actuales.</li>
+          <li><b>Rendimiento por tiempo de juego:</b> solo parcial (resultados al descanso).</li>
+          <li><b>xG:</b> disponible desde la temporada 2026/27.</li>
+        </ul>
+        <p class="sutil">NEXORA no inventa datos: si una fuente no responde, el análisis se bloquea o se marca como incompleto.</p>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <div class="tarjeta-cabecera"><h2>Configurar Telegram</h2></div>
+      <ol class="lista-simple">
+        <li>Crea un bot con <code>@BotFather</code> y copia el token.</li>
+        <li>Añade el bot como administrador de tu canal privado.</li>
+        <li>Obtén el ID del canal (empieza por <code>-100</code>).</li>
+        <li>Antes de iniciar el servidor, define las variables:
+          <pre>$env:NEXORA_TELEGRAM_TOKEN = "123:ABC..."
+$env:NEXORA_TELEGRAM_CHAT  = "-1001234567890"</pre>
+        </li>
+      </ol>
+      <p class="sutil">Si no están definidas, el botón de publicación queda desactivado.</p>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast" class="toast oculto"></div>
+
+<script src="modo.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

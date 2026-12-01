@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "nombre": "NEXORA Sports Intelligence",
+  "ligas": [
+    { "id": "E0",  "nombre": "Premier League",     "pais": "Inglaterra", "nivel": 1, "fixtures": "en.1" },
+    { "id": "E1",  "nombre": "Championship",       "pais": "Inglaterra", "nivel": 2, "fixtures": "en.2" },
+    { "id": "SP1", "nombre": "LaLiga",             "pais": "España",     "nivel": 1, "fixtures": "es.1" },
+    { "id": "SP2", "nombre": "LaLiga Hypermotion", "pais": "España",     "nivel": 2, "fixtures": null },
+    { "id": "D1",  "nombre": "Bundesliga",         "pais": "Alemania",   "nivel": 1, "fixtures": "de.1" },
+    { "id": "D2",  "nombre": "2. Bundesliga",      "pais": "Alemania",   "nivel": 2, "fixtures": null },
+    { "id": "I1",  "nombre": "Serie A",            "pais": "Italia",     "nivel": 1, "fixtures": "it.1" },
+    { "id": "I2",  "nombre": "Serie B",            "pais": "Italia",     "nivel": 2, "fixtures": null },
+    { "id": "F1",  "nombre": "Ligue 1",            "pais": "Francia",    "nivel": 1, "fixtures": "fr.1" },
+    { "id": "F2",  "nombre": "Ligue 2",            "pais": "Francia",    "nivel": 2, "fixtures": null },
+    { "id": "N1",  "nombre": "Eredivisie",         "pais": "Países Bajos","nivel": 1, "fixtures": "nl.1" },
+    { "id": "P1",  "nombre": "Primeira Liga",      "pais": "Portugal",   "nivel": 1, "fixtures": "pt.1" },
+    { "id": "T1",  "nombre": "Süper Lig",          "pais": "Turquía",    "nivel": 1, "fixtures": null },
+    { "id": "B1",  "nombre": "Pro League",         "pais": "Bélgica",    "nivel": 1, "fixtures": null },
+    { "id": "SC0", "nombre": "Scottish Premiership","pais": "Escocia",   "nivel": 1, "fixtures": null },
+    { "id": "G1",  "nombre": "Super League",       "pais": "Grecia",     "nivel": 1, "fixtures": null }
+  ]
+}
