@@ -237,6 +237,9 @@ main {
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--muted);
@@ -250,6 +253,7 @@ main {
 }
 .chip:hover { border-color: #cfd6df; color: var(--ink); }
 .chip.activa { background: #101828; border-color: #101828; color: #fff; }
+.chip .bandera { margin-right: 0; }
 
 /* ---------- lista de partidos ---------- */
 
@@ -292,20 +296,44 @@ main {
 
 .equipos { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
 .equipo-linea { display: flex; align-items: center; gap: .55rem; }
-.equipo-linea b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.equipo-linea.ganador b { color: var(--verde-oscuro); }
+.equipo-linea > b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.equipo-linea.ganador > b { color: var(--verde-oscuro); }
 
 .escudo {
+  position: relative;
   flex: none;
-  width: 28px; height: 28px;
-  border-radius: 9px;
-  display: grid;
+  width: 30px; height: 34px;
+  display: inline-grid;
   place-items: center;
-  font-size: .64rem;
+  font-size: .6rem;
   font-weight: 800;
   letter-spacing: .02em;
   color: #fff;
-  background: var(--equipo, #475467);
+}
+.escudo svg {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  filter: drop-shadow(0 1px 2px rgba(16, 24, 40, .28));
+}
+.escudo b {
+  position: relative;
+  font-size: .58rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+
+.bandera {
+  flex: none;
+  width: 18px; height: 12px;
+  display: inline-block;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(16, 24, 40, .12);
+  vertical-align: -1px;
+  margin-right: .35rem;
+  overflow: hidden;
 }
 
 .prob-segmentos { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: #eef2f6; }
@@ -420,6 +448,33 @@ main {
 }
 .contrato-titulo { font-size: .98rem; font-weight: 700; line-height: 1.25; }
 
+.lineas-mercado { display: flex; flex-direction: column; gap: .4rem; }
+.linea-mercado {
+  display: grid;
+  grid-template-columns: 1fr auto 52px 74px;
+  align-items: center;
+  gap: .5rem;
+  font-size: .82rem;
+}
+.linea-mercado > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #344054; }
+.linea-mercado b { font-variant-numeric: tabular-nums; }
+.linea-mercado i { height: 5px; border-radius: 99px; background: #eef2f6; overflow: hidden; }
+.linea-mercado i em { display: block; height: 100%; border-radius: 99px; background: var(--verde); }
+
+.precio-bloque { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; gap: .08rem; }
+.delta { font-style: normal; font-size: .66rem; font-weight: 700; white-space: nowrap; letter-spacing: .01em; }
+.prob-texto .delta { margin-left: .2rem; font-size: .62rem; }
+.delta-sube { color: var(--verde-oscuro); }
+.delta-baja { color: var(--rojo); }
+.delta-0 { color: var(--muted); font-weight: 600; }
+
+.chispas { display: flex; gap: .7rem; margin-top: .55rem; }
+.chispa-caja { flex: 1; display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.chispa-caja small { font-size: .66rem; color: var(--muted); font-weight: 700; }
+.chispa { width: 100%; height: 20px; flex: 1; min-width: 0; }
+.chispa-mini { display: inline-flex; }
+.chispa-mini .chispa { width: 72px; height: 16px; }
+
 .contrato-precios { display: flex; gap: .5rem; }
 .precio-caja {
   flex: 1;
@@ -485,8 +540,9 @@ main {
 }
 
 .equipo-grande { display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; }
-.equipo-grande .escudo { width: 54px; height: 54px; border-radius: 15px; font-size: .95rem; }
-.equipo-grande b { font-size: 1.05rem; }
+.equipo-grande .escudo { width: 50px; height: 56px; }
+.equipo-grande .escudo b { font-size: .84rem; }
+.equipo-grande > b { font-size: 1.05rem; }
 
 .marcador-grande {
   font-size: 1.9rem;
@@ -764,7 +820,7 @@ body.con-login { overflow: hidden; }
   .partido-fila .prob-col { grid-area: prob; }
   .partido-fila .boton-fila { grid-area: boton; justify-self: end; width: auto; align-self: center; }
   .partido-centro { gap: .5rem; }
-  .equipo-grande b { font-size: .92rem; }
+  .equipo-grande > b { font-size: .92rem; }
   .marcador-grande { font-size: 1.5rem; min-width: 64px; }
   .cabecera-seccion { align-items: flex-start; }
   .tira-fechas { width: 100%; }

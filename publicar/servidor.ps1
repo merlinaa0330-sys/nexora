@@ -276,7 +276,7 @@ function Get-Calendario {
   param([string]$Liga, [string]$Temporada, [switch]$Forzar)
 
   $lg = Get-LigaConfig $Liga
-  if ($null -eq $lg -or -not $lg.fixtures) {
+  if ($null -eq $lg -or (-not $lg.fixtures -and -not $lg.feed)) {
     return [pscustomobject]@{ ok = $false; error = 'Este competicion no tiene calendario publico disponible. Usa el analisis manual.'; partidos = @() }
   }
 
@@ -284,9 +284,18 @@ function Get-Calendario {
   $anioFin    = 2000 + [int]$Temporada.Substring(2, 2)
   if ($anioFin -lt $anioInicio) { $anioFin += 100 }
   $temporadaTexto = "$anioInicio-$($anioFin.ToString().Substring(2, 2))"
-  $url = "https://raw.githubusercontent.com/openfootball/football.json/master/$temporadaTexto/$($lg.fixtures).json"
 
-  $cache = Join-Path $DirDatos ("calendario_{0}_{1}.json" -f $Temporada, $Liga)
+  # fixturedownload.com: un solo formato para muchas competiciones, con hora UTC.
+  # openfootball queda como respaldo para las que no tienen feed.
+  $esFeed = [bool]$lg.feed
+  if ($esFeed) {
+    $url = "https://fixturedownload.com/feed/json/$($lg.feed)-$anioInicio"
+  } else {
+    $url = "https://raw.githubusercontent.com/openfootball/football.json/master/$temporadaTexto/$($lg.fixtures).json"
+  }
+
+  $sufijo = if ($esFeed) { 'feed' } else { 'open' }
+  $cache = Join-Path $DirDatos ("calendario_{0}_{1}_{2}.json" -f $sufijo, $Temporada, $Liga)
   $necesita = $Forzar -or (-not (Test-Path $cache))
   if (-not $necesita) {
     $edad = (Get-Date) - (Get-Item $cache).LastWriteTime
@@ -307,22 +316,51 @@ function Get-Calendario {
 
   $json = [System.IO.File]::ReadAllText($cache, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
   $lista = New-Object System.Collections.ArrayList
-  foreach ($m in $json.matches) {
-    $finalizado = $false
-    $glf = $null; $gvf = $null
-    if ($m.score -and $m.score.ft -and $m.score.ft.Count -ge 2) {
-      $glf = [int]$m.score.ft[0]; $gvf = [int]$m.score.ft[1]; $finalizado = $true
+
+  if ($esFeed) {
+    foreach ($m in @($json)) {
+      $iso = ([string]$m.DateUtc).Trim()
+      if ($iso -match '^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})') {
+        $fecha = $Matches[1]; $hora = $Matches[2]
+      } elseif ($iso -match '^(\d{4}-\d{2}-\d{2})') {
+        $fecha = $Matches[1]; $hora = $null
+      } else { continue }
+
+      $glf = $null; $gvf = $null; $finalizado = $false
+      if ($null -ne $m.HomeTeamScore -and $null -ne $m.AwayTeamScore) {
+        $glf = [int]$m.HomeTeamScore; $gvf = [int]$m.AwayTeamScore; $finalizado = $true
+      }
+      [void]$lista.Add([pscustomobject]@{
+        fecha     = $fecha
+        hora      = $hora
+        fechaHora = if ($hora) { "${fecha}T${hora}:00Z" } else { $null }
+        local     = [string]$m.HomeTeam
+        visita    = [string]$m.AwayTeam
+        jornada   = if ($null -ne $m.RoundNumber) { "Jornada $($m.RoundNumber)" } else { $null }
+        jugado    = $finalizado
+        gl        = $glf
+        gv        = $gvf
+      })
     }
-    [void]$lista.Add([pscustomobject]@{
-      fecha     = $m.date
-      hora      = if ($m.time) { $m.time } else { $null }
-      local     = $m.team1
-      visita    = $m.team2
-      jornada   = if ($m.round) { $m.round } else { $null }
-      jugado    = $finalizado
-      gl        = $glf
-      gv        = $gvf
-    })
+  } else {
+    foreach ($m in $json.matches) {
+      $finalizado = $false
+      $glf = $null; $gvf = $null
+      if ($m.score -and $m.score.ft -and $m.score.ft.Count -ge 2) {
+        $glf = [int]$m.score.ft[0]; $gvf = [int]$m.score.ft[1]; $finalizado = $true
+      }
+      [void]$lista.Add([pscustomobject]@{
+        fecha     = $m.date
+        hora      = if ($m.time) { $m.time } else { $null }
+        fechaHora = $null
+        local     = $m.team1
+        visita    = $m.team2
+        jornada   = if ($m.round) { $m.round } else { $null }
+        jugado    = $finalizado
+        gl        = $glf
+        gv        = $gvf
+      })
+    }
   }
 
   return [pscustomobject]@{

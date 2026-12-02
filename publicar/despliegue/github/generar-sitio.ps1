@@ -64,6 +64,13 @@ try {
   Guardar-Json "$Base/api/registro" (Join-Path $dirDatos 'registro.json')
   Guardar-Json "$Base/api/verificar" (Join-Path $dirDatos 'verificacion.json')
 
+  # Si aun no hay historico de precios, se publica vacio para que la web
+  # no reciba un 404. El paso de instantanea lo rellena despues.
+  $historico = Join-Path $dirDatos 'historico.json'
+  if (-not (Test-Path $historico)) {
+    [System.IO.File]::WriteAllText($historico, '{"generado":null,"orden":[],"instantaneas":[]}', $Utf8)
+  }
+
   foreach ($l in $config.ligas) {
     $id = $l.id
     try {
@@ -73,7 +80,7 @@ try {
       Write-Warning "Sin datos para $id : $($_.Exception.Message)"
     }
 
-    if ($l.fixtures) {
+    if ($l.fixtures -or $l.feed) {
       try {
         Write-Host "    calendario $id" -ForegroundColor DarkGray
         Guardar-Json "$Base/api/calendario?liga=$id&temporada=$($config.temporadaActual)" (Join-Path $dirDatos "calendario-$id.json")

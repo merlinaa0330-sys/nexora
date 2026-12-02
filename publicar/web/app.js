@@ -3,6 +3,7 @@ import {
   mercadosRecomendados, backtest, pct,
 } from './modelo.js';
 import { emparejar } from './equipos.js';
+import { contratosDePrediccion } from './mercados.js';
 import { generarInforme } from './plantilla.js';
 
 // La versión publicada en GitHub Pages no tiene servidor: lee JSON estáticos.
@@ -28,6 +29,7 @@ const estado = {
   analisis: null,
   registrando: false,
   rol: 'admin',
+  historico: null,
   auth: false,
   cachePerfil: new Map(),
   cachePred: new Map(),
@@ -144,6 +146,12 @@ function fechaLarga(iso) {
 
 const fechaCorta = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
 
+function horaLocal(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+}
+
 function diaCorto(iso) {
   const d = new Date(iso + 'T12:00:00');
   return d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
@@ -158,12 +166,56 @@ function temporadaTexto(t) {
 const ligaInfo = (id) => estado.config?.ligas.find((x) => x.id === id) || { id, nombre: id, pais: '' };
 const nombreLiga = (id) => ligaInfo(id).nombre;
 
-const COLORES = ['#0b7a53', '#175cd3', '#b54708', '#7a5af8', '#c11574', '#027a48', '#b42318', '#475467'];
-function colorDe(nombre) {
-  let h = 0;
-  for (let i = 0; i < nombre.length; i++) h = (h * 31 + nombre.charCodeAt(i)) >>> 0;
-  return COLORES[h % COLORES.length];
+const PALETA_ESCUDOS = [
+  ['#0b3d2e', '#0b7a53'], // verde
+  ['#6e1423', '#b01e28'], // rojo
+  ['#0b2545', '#1d4e89'], // azul marino
+  ['#4a1d1f', '#8d2f2a'], // granate
+  ['#0e4f6b', '#0e7490'], // petróleo
+  ['#4a3600', '#9a6b00'], // dorado
+  ['#1a1f2b', '#455168'], // grafito
+  ['#5c1a2e', '#9d2235'], // burdeos
+  ['#123c2c', '#1f7a5a'], // esmeralda
+  ['#2f1b4d', '#5b3a8e'], // violeta
+  ['#5a2a00', '#b45309'], // naranja
+  ['#4b1120', '#a3122f'], // carmesí
+  ['#0b3a4a', '#12768c'], // azul hondo
+  ['#3b3f00', '#7a8412'], // oliva
+  ['#2a2a2a', '#5a5a5a'], // acero
+  ['#12305c', '#2563a8'], // azul real
+  ['#5b1230', '#b3245a'], // fucsia oscuro
+  ['#14453a', '#2f8f6b'], // jade
+];
+
+function hashEquipo(nombre) {
+  let h = 2166136261;
+  for (let i = 0; i < nombre.length; i++) {
+    h ^= nombre.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
 }
+
+function disenoDe(nombre) {
+  const h = hashEquipo(nombre);
+  const [c1, c2] = PALETA_ESCUDOS[h % PALETA_ESCUDOS.length];
+  return { c1, c2, patron: (h >>> 8) % 3 };
+}
+
+/* Banderas dibujadas aquí mismo: sin depender de ningún servidor externo. */
+const BANDERAS = {
+  'gb-eng': `<rect width="24" height="16" fill="#fff"/><rect x="9.6" width="4.8" height="16" fill="#CE1124"/><rect y="5.6" width="24" height="4.8" fill="#CE1124"/>`,
+  'gb-sct': `<rect width="24" height="16" fill="#005EB8"/><path d="M0 0 24 16M24 0 0 16" stroke="#fff" stroke-width="3.4"/>`,
+  es: `<rect width="24" height="16" fill="#AA151B"/><rect y="4" width="24" height="8" fill="#F1BF00"/>`,
+  de: `<rect width="24" height="16" fill="#000"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.67" width="24" height="5.33" fill="#FFCE00"/>`,
+  it: `<rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#fff"/><rect x="16" width="8" height="16" fill="#CE2B37"/>`,
+  fr: `<rect width="8" height="16" fill="#0055A4"/><rect x="8" width="8" height="16" fill="#fff"/><rect x="16" width="8" height="16" fill="#EF4135"/>`,
+  nl: `<rect width="24" height="16" fill="#AE1C28"/><rect y="5.33" width="24" height="5.34" fill="#fff"/><rect y="10.67" width="24" height="5.33" fill="#21468B"/>`,
+  pt: `<rect width="24" height="16" fill="#DA291C"/><rect width="9.6" height="16" fill="#046A38"/><circle cx="9.6" cy="8" r="3.2" fill="#FFE900" stroke="#DA291C" stroke-width=".9"/>`,
+  tr: `<rect width="24" height="16" fill="#E30A17"/><circle cx="9" cy="8" r="4" fill="#fff"/><circle cx="10.6" cy="8" r="3.2" fill="#E30A17"/><path d="m15.6 8 2.3.75-1.42-1.98v2.46l1.42-1.98z" fill="#fff"/>`,
+  be: `<rect width="8" height="16" fill="#000"/><rect x="8" width="8" height="16" fill="#FDDA24"/><rect x="16" width="8" height="16" fill="#EF3340"/>`,
+  gr: `<rect width="24" height="16" fill="#0D5EAF"/><g fill="#fff"><rect y="1.78" width="24" height="1.78"/><rect y="5.33" width="24" height="1.78"/><rect y="8.89" width="24" height="1.78"/><rect y="12.44" width="24" height="1.78"/></g><rect width="10.67" height="8.89" fill="#0D5EAF"/><rect x="4.44" width="1.78" height="8.89" fill="#fff"/><rect y="3.56" width="10.67" height="1.78" fill="#fff"/>`,
+};
 
 function iniciales(nombre) {
   const ignorar = /^(fc|cf|afc|sc|ac|as|ss|ssc|us|ud|sd|sv|vfl|vfb|tsg|fsv|bsc|club|de|do|da|the|1\.|1900|1907|1909|1913)$/i;
@@ -173,8 +225,36 @@ function iniciales(nombre) {
   return base.slice(0, 3).map((w) => w[0]).join('').toUpperCase();
 }
 
-const escudo = (nombre) =>
-  `<span class="escudo" style="--equipo:${colorDe(nombre)}">${esc(iniciales(nombre))}</span>`;
+let escudoSeq = 0;
+const ESCUDO_PATH = 'M17 1.5 31.5 6.6v12.1c0 8.6-5.9 13.9-14.5 17.3C8.4 32.6 2.5 27.3 2.5 18.7V6.6Z';
+
+const escudo = (nombre) => {
+  const { c1, c2, patron } = disenoDe(nombre);
+  const id = `esc${++escudoSeq}`;
+  const dibujo = patron === 1
+    ? `<rect x="12" width="10" height="38" fill="${c2}"/>`
+    : patron === 2
+      ? `<path d="M-4 31 34 5v10L-4 41Z" fill="${c2}"/>`
+      : `<path d="M17 0h18v40H17l9-20Z" fill="${c2}"/>`;
+  return `<span class="escudo" title="${esc(nombre)}">
+    <svg viewBox="0 0 34 38" aria-hidden="true">
+      <defs><clipPath id="${id}"><path d="${ESCUDO_PATH}"/></clipPath></defs>
+      <path d="${ESCUDO_PATH}" fill="${c1}"/>
+      <g clip-path="url(#${id})">${dibujo}
+        <path d="${ESCUDO_PATH}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="6"/>
+      </g>
+      <path d="${ESCUDO_PATH}" fill="none" stroke="rgba(255,255,255,.62)" stroke-width="1.2"/>
+    </svg>
+    <b>${esc(iniciales(nombre))}</b>
+  </span>`;
+};
+
+const bandera = (liga) => {
+  const info = ligaInfo(liga);
+  const dibujo = info && BANDERAS[info.paisCodigo];
+  if (!dibujo) return '';
+  return `<svg class="bandera" viewBox="0 0 24 16" role="img" aria-label="${esc(info.pais || '')}">${dibujo}</svg>`;
+};
 
 function selloGrado(g) {
   const clase = g === 'A' ? 'sello-a' : g === 'B' ? 'sello-b' : g === 'C' ? 'sello-c' : 'sello-d';
@@ -268,6 +348,7 @@ async function iniciar() {
     abrirPartido({ liga: estado.ligaFoco, local: l, visita: v, fecha: hoyISO(), hora: null, manual: true });
   });
 
+  await cargarHistorico();
   await cargarTodo(false);
 }
 
@@ -276,7 +357,7 @@ async function iniciar() {
 /* ------------------------------------------------------------------ */
 
 async function cargarTodo(forzar) {
-  const ligas = estado.config.ligas.filter((l) => l.fixtures);
+  const ligas = estado.config.ligas.filter((l) => l.fixtures || l.feed);
   barraCarga(true);
   $('#btn-actualizar').disabled = true;
   $('#resumen-dia').textContent = 'descargando datos de las competiciones…';
@@ -323,7 +404,7 @@ async function cargarTodo(forzar) {
       estado.fixtures.push({
         liga: d.id,
         fecha: p.fecha,
-        hora: p.hora || null,
+        hora: p.fechaHora ? horaLocal(p.fechaHora) : (p.hora || null),
         jornada: p.jornada || null,
         local: p.local,
         visita: p.visita,
@@ -348,7 +429,8 @@ async function cargarTodo(forzar) {
   const totalPartidos = conDatos.reduce((a, d) => a + d.partidos.length, 0);
   $('#estado-datos').textContent =
     `${conDatos.length} competiciones · ${totalPartidos.toLocaleString('es-ES')} partidos históricos cargados` +
-    (datos.some((d) => d.errores.length) ? ' · algunas fuentes fallaron' : '');
+    (datos.some((d) => d.errores.length) ? ' · algunas fuentes fallaron' : '') +
+    (actualizadoHtml() ? ` · ${actualizadoHtml()}` : '');
 
   renderHome();
   renderMercados();
@@ -426,6 +508,77 @@ function prediccionDe(liga, local, visita, fechaRef) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Histórico de precios (variación diaria estilo Kalshi/Polymarket)    */
+/* ------------------------------------------------------------------ */
+
+async function cargarHistorico() {
+  if (!MODO_ESTATICO) return;
+  try {
+    const r = await fetch('datos/historico.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j && Array.isArray(j.instantaneas) && Array.isArray(j.orden)) estado.historico = j;
+  } catch { /* sin histórico: la web funciona igual, sin flechas */ }
+}
+
+function seriePrecio(ctx, id) {
+  const h = estado.historico;
+  if (!h || !ctx.fecha || !ctx.local || !ctx.visita) return null;
+  const idx = h.orden.indexOf(id);
+  if (idx < 0) return null;
+  const clave = `${ctx.liga}|${ctx.fecha}|${ctx.local}|${ctx.visita}`;
+  const serie = [];
+  for (const s of h.instantaneas) {
+    const fila = s.p && s.p[clave];
+    const v = fila ? fila[idx] : undefined;
+    if (typeof v === 'number' && v >= 0) serie.push(v);
+  }
+  return serie.length ? serie : null;
+}
+
+function variacionPrecio(ctx, id, prob) {
+  const serie = seriePrecio(ctx, id);
+  if (!serie || serie.length < 2) return null;
+  const prev = serie[serie.length - 2];
+  return { delta: (prob - prev) * 100, serie };
+}
+
+function deltaHtml(ctx, id, prob) {
+  const v = variacionPrecio(ctx, id, prob);
+  if (!v) return '';
+  const d = Math.round(v.delta);
+  if (d === 0) return '<em class="delta delta-0">0¢</em>';
+  return `<em class="delta ${d > 0 ? 'delta-sube' : 'delta-baja'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}¢</em>`;
+}
+
+function chispaHtml(ctx, id, prob) {
+  const v = variacionPrecio(ctx, id, prob);
+  if (!v || v.serie.length < 2) return '';
+  const vals = v.serie.slice(-14);
+  vals[vals.length - 1] = prob;
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const rango = max - min || 0.01;
+  const ancho = 88;
+  const alto = 20;
+  const puntos = vals.map((x, i) =>
+    `${((i / (vals.length - 1)) * ancho).toFixed(1)},${(alto - 2 - ((x - min) / rango) * (alto - 4)).toFixed(1)}`).join(' ');
+  const color = vals[vals.length - 1] >= vals[0] ? '#0b7a53' : '#d92d20';
+  return `<svg class="chispa" viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="evolución del precio">
+    <polyline points="${puntos}" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${ancho}" cy="${(alto - 2 - ((vals[vals.length - 1] - min) / rango) * (alto - 4)).toFixed(1)}" r="2.1" fill="${color}"/>
+  </svg>`;
+}
+
+function actualizadoHtml() {
+  const h = estado.historico;
+  if (!h || !h.generado) return '';
+  const d = new Date(h.generado);
+  if (isNaN(d.getTime())) return '';
+  return `precios actualizados ${d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })} · ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/* ------------------------------------------------------------------ */
 /* Inicio: partidos por fecha                                          */
 /* ------------------------------------------------------------------ */
 
@@ -434,7 +587,7 @@ function renderTiraFechas(contenedor, seleccionada, alElegir) {
   const hoy = hoyISO();
   const futuras = estado.fechas.filter((f) => f >= hoy);
   const idx = Math.max(0, futuras.indexOf(seleccionada));
-  const ventana = futuras.slice(idx, idx + 8);
+  const ventana = futuras.slice(idx, idx + 42);
   const fechas = [...new Set([...(estado.fechas.includes(hoy) ? [] : [hoy]), ...(seleccionada < hoy ? [seleccionada] : []), ...ventana])].sort();
 
   contenedor.innerHTML = fechas
@@ -483,7 +636,7 @@ function renderHome() {
   $('#filtros-ligas').innerHTML =
     `<button class="chip ${estado.ligaFiltro === 'todas' ? 'activa' : ''}" data-liga="todas">Todas</button>` +
     ligasDisponibles.map((id) =>
-      `<button class="chip ${estado.ligaFiltro === id ? 'activa' : ''}" data-liga="${id}">${esc(nombreLiga(id))}</button>`).join('');
+      `<button class="chip ${estado.ligaFiltro === id ? 'activa' : ''}" data-liga="${id}">${bandera(id)}${esc(nombreLiga(id))}</button>`).join('');
   $$('#filtros-ligas .chip').forEach((b) => {
     b.addEventListener('click', () => { estado.ligaFiltro = b.dataset.liga; renderHome(); });
   });
@@ -514,7 +667,7 @@ function renderHome() {
     const lista = porLiga.get(liga).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
     const jornada = (lista.find((f) => f.jornada) || {}).jornada;
     html += `<div class="bloque-liga">
-      <div class="bloque-liga-cabecera"><span class="punto"></span>${esc(nombreLiga(liga))} · ${esc(ligaInfo(liga).pais)}${jornada ? ' · ' + esc(jornadaTexto(jornada)) : ''}</div>`;
+      <div class="bloque-liga-cabecera">${bandera(liga)}<span class="punto"></span>${esc(nombreLiga(liga))} · ${esc(ligaInfo(liga).pais)}${jornada ? ' · ' + esc(jornadaTexto(jornada)) : ''}</div>`;
 
     for (const f of lista) {
       const pred = prediccionDe(liga, f.localR, f.visitaR, hoy);
@@ -550,7 +703,7 @@ function filaPartido(f, pred) {
       <span class="px" style="width:${cent(r.empate)}%"></span>
       <span class="p2" style="width:${cent(r.visita)}%"></span>
     </div>
-    <div class="prob-texto"><span>1 · ${cent(r.local)} %</span><span>X · ${cent(r.empate)} %</span><span>2 · ${cent(r.visita)} %</span></div>`
+    <div class="prob-texto"><span>1 · ${cent(r.local)} %${deltaHtml({ liga: f.liga, fecha: f.fecha, local: f.localR, visita: f.visitaR }, '1', r.local)}</span><span>X · ${cent(r.empate)} %${deltaHtml({ liga: f.liga, fecha: f.fecha, local: f.localR, visita: f.visitaR }, 'X', r.empate)}</span><span>2 · ${cent(r.visita)} %${deltaHtml({ liga: f.liga, fecha: f.fecha, local: f.localR, visita: f.visitaR }, '2', r.visita)}</span></div>`
     : '<div class="sutil">sin datos para este cruce</div>';
 
   return `<div class="partido-fila">
@@ -573,8 +726,11 @@ function filaPartido(f, pred) {
 
 const TIPOS_MERCADO = [
   { id: 'resultado', nombre: 'Resultado' },
+  { id: 'doble', nombre: 'Doble oportunidad' },
   { id: 'goles', nombre: 'Goles' },
   { id: 'btts', nombre: 'Ambos marcan' },
+  { id: 'exacto', nombre: 'Resultado exacto' },
+  { id: 'margen', nombre: 'Margen' },
   { id: 'corners', nombre: 'Córners' },
   { id: 'tarjetas', nombre: 'Tarjetas' },
   { id: 'tiros', nombre: 'Tiros' },
@@ -583,31 +739,7 @@ const TIPOS_MERCADO = [
 function contratosDe(liga, local, visita, fechaRef) {
   const p = prediccionDe(liga, local, visita, fechaRef);
   if (!p) return null;
-  const m = p.prediccion.mercados;
-  return {
-    resultado: [
-      { id: '1', nombre: `¿Gana ${local}?`, si: m.resultado.local, no: 1 - m.resultado.local, verif: true },
-      { id: 'X', nombre: '¿Empate?', si: m.resultado.empate, no: 1 - m.resultado.empate, verif: true },
-      { id: '2', nombre: `¿Gana ${visita}?`, si: m.resultado.visita, no: 1 - m.resultado.visita, verif: true },
-    ],
-    goles: [
-      { id: 'O25', nombre: '¿Más de 2.5 goles?', si: m.goles.over25, no: m.goles.under25, verif: true },
-      { id: 'U25', nombre: '¿Menos de 2.5 goles?', si: m.goles.under25, no: m.goles.over25, verif: true },
-      { id: 'O15', nombre: '¿Más de 1.5 goles?', si: m.goles.over15, no: m.goles.under15, verif: true },
-    ],
-    btts: [
-      { id: 'BTTS', nombre: '¿Marcan los dos equipos?', si: m.btts.si, no: m.btts.no, verif: true },
-    ],
-    corners: [
-      { id: 'C95', nombre: '¿Más de 9.5 córners?', si: m.corners.over95, no: 1 - m.corners.over95, verif: false },
-    ],
-    tarjetas: [
-      { id: 'T35', nombre: '¿Más de 3.5 tarjetas?', si: m.tarjetas.over35, no: 1 - m.tarjetas.over35, verif: false },
-    ],
-    tiros: [
-      { id: 'S95', nombre: '¿Más de 9.5 tiros a puerta?', si: m.tiros.over95, no: 1 - m.tiros.over95, verif: false },
-    ],
-  };
+  return contratosDePrediccion(p.prediccion, local, visita);
 }
 
 function renderMercados() {
@@ -635,7 +767,7 @@ function renderMercados() {
   $('#filtros-ligas-mercado').innerHTML =
     `<button class="chip ${estado.ligaMercado === 'todas' ? 'activa' : ''}" data-liga="todas">Todas</button>` +
     ligasDisponibles.map((id) =>
-      `<button class="chip ${estado.ligaMercado === id ? 'activa' : ''}" data-liga="${id}">${esc(nombreLiga(id))}</button>`).join('');
+      `<button class="chip ${estado.ligaMercado === id ? 'activa' : ''}" data-liga="${id}">${bandera(id)}${esc(nombreLiga(id))}</button>`).join('');
   $$('#filtros-ligas-mercado .chip').forEach((b) => {
     b.addEventListener('click', () => { estado.ligaMercado = b.dataset.liga; renderMercados(); });
   });
@@ -654,6 +786,8 @@ function renderMercados() {
   }
 
   cont.innerHTML = html || '<div class="vacio"><h2>Sin mercados</h2><p>Faltan datos para calcular estos cruces.</p></div>';
+  const aviso = $('#aviso-precios');
+  if (aviso) aviso.textContent = actualizadoHtml();
 
   $$('#rejilla-mercados .contrato').forEach((c) => {
     c.addEventListener('click', () => {
@@ -667,7 +801,8 @@ function renderMercados() {
 
 function tarjetaMercado(f, contratos, tipo) {
   if (!contratos || !contratos.length) return '';
-  const meta = `<span>${esc(nombreLiga(f.liga))} · ${esc(f.hora || '—')}</span><span>${esc(fechaCorta(f.fecha))}</span>`;
+  const meta = `<span>${bandera(f.liga)}${esc(nombreLiga(f.liga))} · ${esc(f.hora || '—')}</span><span>${esc(fechaCorta(f.fecha))}</span>`;
+  const ctx = { liga: f.liga, fecha: f.fecha, local: f.localR, visita: f.visitaR };
 
   if (tipo === 'resultado') {
     const [a, x, b] = contratos;
@@ -678,9 +813,9 @@ function tarjetaMercado(f, contratos, tipo) {
       <div class="contrato-meta">${meta}</div>
       <div class="contrato-titulo">${esc(f.local)} <span class="sutil">vs</span> ${esc(f.visita)}</div>
       <div class="contrato-precios">
-        <div class="precio-caja ${clase(a)}"><small>1</small><b>${cent(a.si)}¢</b></div>
-        <div class="precio-caja ${clase(x)}"><small>X</small><b>${cent(x.si)}¢</b></div>
-        <div class="precio-caja ${clase(b)}"><small>2</small><b>${cent(b.si)}¢</b></div>
+        <div class="precio-caja ${clase(a)}"><small>1</small><span class="precio-bloque"><b>${cent(a.si)}¢</b>${deltaHtml(ctx, '1', a.si)}</span></div>
+        <div class="precio-caja ${clase(x)}"><small>X</small><span class="precio-bloque"><b>${cent(x.si)}¢</b>${deltaHtml(ctx, 'X', x.si)}</span></div>
+        <div class="precio-caja ${clase(b)}"><small>2</small><span class="precio-bloque"><b>${cent(b.si)}¢</b>${deltaHtml(ctx, '2', b.si)}</span></div>
       </div>
       <div class="prob-segmentos">
         <span class="p1" style="width:${cent(a.si)}%"></span>
@@ -691,19 +826,23 @@ function tarjetaMercado(f, contratos, tipo) {
     </div>`;
   }
 
-  const c = contratos[0];
+  const filas = contratos.slice(0, tipo === 'exacto' ? 4 : 3).map((c) => {
+    const nombre = tipo === 'exacto' ? c.corto : c.nombre;
+    return `<div class="linea-mercado">
+      <span>${esc(nombre)}</span>
+      <b>${cent(c.si)}¢</b>
+      ${deltaHtml(ctx, c.id, c.si)}
+      <i><em style="width:${cent(c.si)}%"></em></i>
+    </div>`;
+  }).join('');
+
   return `<div class="contrato" data-liga="${esc(f.liga)}" data-local="${esc(f.localR || '')}"
       data-visita="${esc(f.visitaR || '')}" data-fecha="${esc(f.fecha)}" data-hora="${esc(f.hora || '')}">
     <div class="contrato-meta">${meta}</div>
-    <div class="contrato-titulo">${esc(f.local)} vs ${esc(f.visita)}</div>
-    <div class="contrato-titulo" style="font-weight:600;font-size:.9rem">${esc(c.nombre)}</div>
-    <div class="contrato-precios">
-      <div class="precio-caja precio-si"><small>Sí</small><b>${cent(c.si)}¢</b></div>
-      <div class="precio-caja precio-no"><small>No</small><b>${cent(c.no)}¢</b></div>
-    </div>
-    <div class="barra-contrato"><span style="width:${cent(c.si)}%"></span></div>
+    <div class="contrato-titulo">${esc(f.local)} <span class="sutil">vs</span> ${esc(f.visita)}</div>
+    <div class="lineas-mercado">${filas}</div>
     <div class="contrato-pie">
-      <span>${c.verif ? 'liquidable con el marcador' : 'no liquidable con el marcador'}</span>
+      <span>${contratos[0].verif ? 'liquidable' : 'no liquidable'} · ${contratos.length} mercados</span>
       <span>abrir ficha →</span>
     </div>
   </div>`;
@@ -790,7 +929,7 @@ function renderPartido() {
     <div class="partido-cabecera">
       <div class="partido-barra-sup">
         <button class="volver" id="btn-volver">← Volver</button>
-        <span class="sello sello-neutro">${esc(a.ligaNombre)} · ${a.jornada ? esc(jornadaTexto(a.jornada)) + ' · ' : ''}${fechaLarga(a.fecha)}${a.hora ? ' · ' + esc(a.hora) : ''}</span>
+        <span class="sello sello-neutro">${bandera(a.liga)}${esc(a.ligaNombre)} · ${a.jornada ? esc(jornadaTexto(a.jornada)) + ' · ' : ''}${fechaLarga(a.fecha)}${a.hora ? ' · ' + esc(a.hora) : ''}</span>
         ${selloGrado(ev.grado)}
       </div>
       <div class="partido-centro">
@@ -933,24 +1072,26 @@ function tabResumen(a, ev) {
 function tabMercadosPartido(a) {
   const contratos = contratosDe(a.liga, a.local, a.visita, a.fecha && a.fecha < hoyISO() ? a.fecha : hoyISO());
   if (!contratos) return '<div class="aviso">No se pudieron calcular los mercados de este partido.</div>';
+  const ctx = { liga: a.liga, fecha: a.fecha, local: a.local, visita: a.visita };
 
   const bloques = TIPOS_MERCADO.map((t) => {
     const lista = contratos[t.id] || [];
     if (!lista.length) return '';
     const contenido = t.id === 'resultado'
       ? `<div class="contrato-precios">
-           ${lista.map((c) => `<div class="precio-caja ${c.si === Math.max(...lista.map((x) => x.si)) ? 'precio-si' : 'precio-no'}"><small>${c.id}</small><b>${cent(c.si)}¢</b></div>`).join('')}
+           ${lista.map((c) => `<div class="precio-caja ${c.si === Math.max(...lista.map((x) => x.si)) ? 'precio-si' : 'precio-no'}"><small>${c.id}</small><span class="precio-bloque"><b>${cent(c.si)}¢</b>${deltaHtml(ctx, c.id, c.si)}</span></div>`).join('')}
          </div>
          <div class="prob-segmentos">
            <span class="p1" style="width:${cent(lista[0].si)}%"></span>
            <span class="px" style="width:${cent(lista[1].si)}%"></span>
            <span class="p2" style="width:${cent(lista[2].si)}%"></span>
          </div>
+         <div class="chispas">${lista.map((c) => `<div class="chispa-caja"><small>${c.id}</small>${chispaHtml(ctx, c.id, c.si)}</div>`).join('')}</div>
          <div class="contrato-pie"><span>${esc(a.local)} ${cent(lista[0].si)}¢ · X ${cent(lista[1].si)}¢ · ${esc(a.visita)} ${cent(lista[2].si)}¢</span></div>`
       : lista.map((c) => `
          <div class="contrato-titulo" style="font-weight:600;font-size:.9rem;margin:.2rem 0">${esc(c.nombre)}</div>
          <div class="contrato-precios">
-           <div class="precio-caja precio-si"><small>Sí</small><b>${cent(c.si)}¢</b></div>
+           <div class="precio-caja precio-si"><small>Sí</small><span class="precio-bloque"><b>${cent(c.si)}¢</b>${deltaHtml(ctx, c.id, c.si)}</span></div>
            <div class="precio-caja precio-no"><small>No</small><b>${cent(c.no)}¢</b></div>
          </div>
          <div class="barra-contrato"><span style="width:${cent(c.si)}%"></span></div>
